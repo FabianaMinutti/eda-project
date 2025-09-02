@@ -1,0 +1,22 @@
+@wallet_core_host = http://localhost:3002
+@balances_host = http://localhost:3003
+
+@account_id_from = 0f8fad5b-d9cb-469f-a165-70867728950e
+@account_id_to = 7c9e6679-7425-40de-944b-e07fc1f90ae7
+
+GET {{balances_host}}/balances/{{account_id_from}}
+
+GET {{balances_host}}/balances/{{account_id_to}}
+
+POST {{wallet_core_host}}/transactions
+Content-Type: application/json
+
+{
+  "accountIdFrom": "{{account_id_from}}",
+  "accountIdTo": "{{account_id_to}}",
+  "amount": 150.50
+}
+
+GET {{balances_host}}/balances/{{account_id_from}}
+
+GET {{balances_host}}/balances/{{account_id_to}}

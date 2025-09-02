@@ -1,0 +1,108 @@
+version: '3.8'
+
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zookeeper
+    hostname: zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - wallet-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka
+    hostname: kafka
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: 'zookeeper:2181'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+    networks:
+      - wallet-network
+
+  db_wallet_core:
+    image: postgres:15
+    container_name: db_wallet_core
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=wallet_core_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - wallet_core_data:/var/lib/postgresql/data
+    networks:
+      - wallet-network
+
+  db_wallet_balances:
+    depends_on:
+        - kafka
+    image: postgres:15
+    container_name: db_wallet_balances
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=wallet_balances_db
+    ports:
+      - "5434:5432"
+    volumes:
+      - wallet_balances_data:/var/lib/postgresql/data
+    networks:
+      - wallet-network
+
+  wallet-core-simulator:
+    container_name: wallet-core-simulator
+    build:
+      context: ./WalletCore.Simulator
+      dockerfile: Dockerfile
+    ports:
+      - "3002:8080"
+    depends_on:
+      - kafka
+      - db_wallet_core
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__DefaultConnection=Host=db_wallet_core;Port=5432;Database=wallet_core_db;Username=user;Password=password
+      - Kafka__BootstrapServers=kafka:9092
+    networks:
+      - wallet-network
+
+  wallet-balances:
+    container_name: wallet-balances
+    build:
+      context: ./WalletBalances
+      dockerfile: Dockerfile
+    ports:
+      - "3003:8080" 
+    depends_on:
+      - kafka
+      - db_wallet_balances
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__DefaultConnection=Host=db_wallet_balances;Port=5432;Database=wallet_balances_db;Username=user;Password=password
+      - Kafka__BootstrapServers=kafka:9092
+    networks:
+      - wallet-network
+
+volumes:
+  wallet_core_data:
+  wallet_balances_data:
+
+networks:
+  wallet-network:
+    driver: bridge

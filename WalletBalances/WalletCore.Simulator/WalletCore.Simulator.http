@@ -1,0 +1,6 @@
+@WalletCore.Simulator_HostAddress = http://localhost:5153
+
+GET {{WalletCore.Simulator_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
